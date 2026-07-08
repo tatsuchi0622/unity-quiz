@@ -1,5 +1,6 @@
 /* Unity Quiz - ランダム試験アプリ
- * QUESTIONS はページ内(index.html)で先に読み込まれる questions.js から供給される。
+ * QUESTIONS は questions.js、多言語UIは i18n.js (t / CURRENT_LANG / I18N) から供給される。
+ * 問題文・選択肢は原文(英語)のまま。UIラベルのみ言語切替する。
  */
 (function () {
   "use strict";
@@ -9,7 +10,7 @@
   // ---- 状態 ----
   let quiz = [];          // 今回出題する問題（シャッフル済み）
   let current = 0;        // 現在の問題インデックス
-  let answers = [];       // ユーザーの回答 { picked, correct }
+  let answers = [];       // ユーザーの回答 { pickedText, correct }
   let locked = false;     // 回答確定後の再クリック防止
   let mode = "instant";   // instant | end (採点タイミング)
 
@@ -43,6 +44,43 @@
     $("#" + id).classList.add("active");
   }
 
+  // ---- 言語適用 ----
+  function applyStatic() {
+    document.documentElement.lang = CURRENT_LANG;
+    document.title = t("appTitle");
+
+    // data-i18n を持つ静的要素
+    document.querySelectorAll("[data-i18n]").forEach((el) => {
+      el.textContent = t(el.getAttribute("data-i18n"));
+    });
+
+    // パラメータ付きの静的要素
+    $("#app-title").textContent = t("appTitle");
+    $("#subtitle").textContent = t("subtitle", { n: QUESTIONS.length });
+    $("#count-hint").textContent = t("countHint", { n: QUESTIONS.length });
+
+    // プリセットボタン
+    document.querySelectorAll(".preset").forEach((b) => {
+      b.textContent = t("presetUnit", { n: b.dataset.n });
+    });
+
+    // 言語ボタンのアクティブ表示
+    document.querySelectorAll(".lang-btn").forEach((b) => {
+      b.classList.toggle("active", b.dataset.lang === CURRENT_LANG);
+    });
+  }
+
+  function setLang(lang) {
+    if (!I18N[lang]) return;
+    CURRENT_LANG = lang;
+    localStorage.setItem("quizLang", lang);
+    applyStatic();
+    // 動的画面を再描画
+    const active = document.querySelector(".screen.active");
+    if (active && active.id === "quiz-screen") renderQuestion();
+    else if (active && active.id === "result-screen") finish();
+  }
+
   // ---- 開始 ----
   function startQuiz() {
     const total = QUESTIONS.length;
@@ -54,7 +92,7 @@
     // 問題をランダムに count 問選ぶ
     const picked = shuffle(QUESTIONS).slice(0, count);
 
-    // 各問の選択肢もシャッフルして、正解キーを追跡
+    // 各問の選択肢もシャッフルして、正解テキストを追跡
     quiz = picked.map((q) => {
       const entries = Object.entries(q.options); // [key, text]
       const shuffled = shuffle(entries);
@@ -81,11 +119,11 @@
     const num = current + 1;
     const total = quiz.length;
 
-    $("#progress-text").textContent = `問題 ${num} / ${total}`;
+    $("#progress-text").textContent = t("progress", { num, total });
     $("#progress-bar-fill").style.width = `${(num / total) * 100}%`;
 
     const answeredCount = answers.filter((a) => a && a.correct).length;
-    $("#score-live").textContent = `正解 ${answeredCount}`;
+    $("#score-live").textContent = t("scoreLive", { n: answeredCount });
 
     $("#question-text").innerHTML = md(q.question);
 
@@ -105,15 +143,24 @@
     // すでに回答済みの問題に戻ってきた場合は状態を復元
     const prev = answers[current];
     if (prev) {
-      locked = true;
-      revealAnswer(prev.pickedText);
+      if (mode === "instant") {
+        locked = true;
+        revealAnswer(prev.pickedText);
+      } else {
+        // まとめて採点：選択のハイライトのみ復元
+        q.choices.forEach((c, i) => {
+          if (c.text === prev.pickedText) list.children[i].classList.add("selected");
+        });
+        $("#feedback").className = "feedback";
+        $("#feedback").innerHTML = "";
+      }
     } else {
       $("#feedback").className = "feedback";
       $("#feedback").innerHTML = "";
     }
 
-    $("#next-btn").textContent = current === total - 1 ? "結果を見る" : "次の問題 →";
-    $("#next-btn").disabled = mode === "instant" && !prev;
+    $("#next-btn").textContent = current === total - 1 ? t("resultBtn") : t("nextBtn");
+    $("#next-btn").disabled = !prev; // 未回答なら進めない
     $("#prev-btn").disabled = current === 0;
   }
 
@@ -129,25 +176,19 @@
     if (mode === "instant") {
       locked = true;
       revealAnswer(choice.text);
-      $("#next-btn").disabled = false;
     } else {
       // 採点は最後 → 選択中のハイライトのみ
       document.querySelectorAll(".choice").forEach((b) => b.classList.remove("selected"));
       btn.classList.add("selected");
-      $("#next-btn").disabled = false;
     }
+    $("#next-btn").disabled = false;
     const answeredCount = answers.filter((a) => a && a.correct).length;
-    $("#score-live").textContent = `正解 ${answeredCount}`;
+    $("#score-live").textContent = t("scoreLive", { n: answeredCount });
   }
 
   function revealAnswer(pickedText) {
     const q = quiz[current];
     const btns = document.querySelectorAll(".choice");
-    btns.forEach((b) => {
-      const text = b.querySelector(".choice-text").textContent;
-      // choice-text は md() 済みなので比較用に元テキストを data 属性で持たせるより、
-      // q.choices と突き合わせる
-    });
     q.choices.forEach((c, i) => {
       const b = btns[i];
       if (c.text === q.correctText) b.classList.add("correct");
@@ -158,15 +199,15 @@
     const fb = $("#feedback");
     fb.className = "feedback " + (isCorrect ? "ok" : "ng");
     fb.innerHTML =
-      `<div class="fb-head">${isCorrect ? "✓ 正解" : "✗ 不正解"}</div>` +
+      `<div class="fb-head">${isCorrect ? t("feedbackCorrect") : t("feedbackWrong")}</div>` +
       (isCorrect
         ? ""
-        : `<div class="fb-line">正解: <strong>${md(q.correctText)}</strong></div>`) +
+        : `<div class="fb-line">${escapeHtml(t("correctLabel"))}<strong>${md(q.correctText)}</strong></div>`) +
       (q.explanation ? `<div class="fb-expl">${md(q.explanation)}</div>` : "");
   }
 
   function next() {
-    if (mode === "end" && !answers[current]) return;
+    if (!answers[current]) return;
     if (current < quiz.length - 1) {
       current++;
       renderQuestion();
@@ -192,17 +233,17 @@
     $("#result-pct").textContent = `${pct}%`;
 
     let msg = "";
-    if (pct === 100) msg = "満点！お見事です 🎉";
-    else if (pct >= 80) msg = "素晴らしい成績です 👏";
-    else if (pct >= 60) msg = "合格ライン。あと少し！";
-    else msg = "復習して再挑戦しましょう 💪";
+    if (pct === 100) msg = t("msgPerfect");
+    else if (pct >= 80) msg = t("msgGreat");
+    else if (pct >= 60) msg = t("msgPass");
+    else msg = t("msgLow");
     $("#result-msg").textContent = msg;
 
     const ring = $("#result-ring");
     ring.style.background =
       `conic-gradient(var(--accent) ${pct * 3.6}deg, var(--track) 0deg)`;
 
-    // 間違えた問題の一覧
+    // 回答の一覧
     const review = $("#review-list");
     review.innerHTML = "";
     quiz.forEach((q, i) => {
@@ -212,8 +253,8 @@
       item.className = "review-item " + (ok ? "ok" : "ng");
       item.innerHTML =
         `<div class="rv-q"><span class="rv-mark">${ok ? "✓" : "✗"}</span>${md(q.question)}</div>` +
-        `<div class="rv-a">正解: <strong>${md(q.correctText)}</strong>` +
-        (a ? ` / あなた: ${md(a.pickedText)}` : " / 未回答") +
+        `<div class="rv-a">${escapeHtml(t("correctLabel"))}<strong>${md(q.correctText)}</strong>` +
+        (a ? ` / ${escapeHtml(t("yourLabel"))}${md(a.pickedText)}` : ` / ${escapeHtml(t("unanswered"))}`) +
         `</div>` +
         (q.explanation ? `<div class="rv-e">${md(q.explanation)}</div>` : "");
       review.appendChild(item);
@@ -224,8 +265,9 @@
 
   // ---- 初期化 ----
   function init() {
-    $("#total-questions").textContent = QUESTIONS.length;
     $("#question-count").max = QUESTIONS.length;
+
+    applyStatic(); // 保存された言語を反映
 
     $("#start-btn").addEventListener("click", startQuiz);
     $("#next-btn").addEventListener("click", next);
@@ -237,6 +279,10 @@
       b.addEventListener("click", () => {
         $("#question-count").value = b.dataset.n;
       });
+    });
+
+    document.querySelectorAll(".lang-btn").forEach((b) => {
+      b.addEventListener("click", () => setLang(b.dataset.lang));
     });
   }
 

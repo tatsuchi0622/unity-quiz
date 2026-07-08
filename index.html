@@ -30,6 +30,19 @@
     padding: 24px 16px 60px;
   }
   .wrap { max-width: 760px; margin: 0 auto; }
+  .lang-switch {
+    display: flex; justify-content: flex-end; gap: 6px; margin-bottom: 10px;
+  }
+  .lang-btn {
+    background: var(--panel-2); color: var(--muted);
+    border: 1px solid var(--border); border-radius: 999px;
+    padding: 5px 12px; font-size: 12px; cursor: pointer;
+    transition: color .15s, border-color .15s, background .15s;
+  }
+  .lang-btn:hover { color: var(--text); border-color: var(--accent); }
+  .lang-btn.active {
+    color: #fff; background: var(--accent); border-color: var(--accent); font-weight: 600;
+  }
   header.app {
     text-align: center;
     margin-bottom: 22px;
@@ -173,49 +186,54 @@
 </head>
 <body>
 <div class="wrap">
+  <div class="lang-switch" id="lang-switch">
+    <button class="lang-btn" data-lang="ja">日本語</button>
+    <button class="lang-btn" data-lang="en">English</button>
+    <button class="lang-btn" data-lang="ko">한국어</button>
+  </div>
   <header class="app">
-    <h1>Unity 認定試験 ランダムクイズ</h1>
-    <p>全 <span id="total-questions">0</span> 問からランダム出題</p>
+    <h1 id="app-title">Unity 認定試験 ランダムクイズ</h1>
+    <p id="subtitle">全 <span id="total-questions">0</span> 問からランダム出題</p>
   </header>
 
   <!-- スタート画面 -->
   <section id="start-screen" class="screen active">
     <div class="card">
       <div class="field">
-        <label class="title" for="question-count">出題数</label>
+        <label class="title" for="question-count" data-i18n="countLabel">出題数</label>
         <div class="count-row">
           <input type="number" id="question-count" min="1" value="10" />
-          <span class="hint">問（1〜<span id="total-questions-2"></span> の範囲）</span>
+          <span class="hint" id="count-hint"></span>
         </div>
         <div class="presets">
-          <button class="preset" data-n="5">5問</button>
-          <button class="preset" data-n="10">10問</button>
-          <button class="preset" data-n="20">20問</button>
-          <button class="preset" data-n="50">50問</button>
+          <button class="preset" data-n="5"></button>
+          <button class="preset" data-n="10"></button>
+          <button class="preset" data-n="20"></button>
+          <button class="preset" data-n="50"></button>
         </div>
       </div>
 
       <div class="field">
-        <label class="title">採点方式</label>
+        <label class="title" data-i18n="modeLabel">採点方式</label>
         <div class="modes">
           <label class="mode-opt">
             <input type="radio" name="mode" value="instant" checked />
             <span>
-              <span class="m-title">即時採点</span>
-              <span class="m-desc">回答するたびに正誤と解説を表示</span>
+              <span class="m-title" data-i18n="instantTitle">即時採点</span>
+              <span class="m-desc" data-i18n="instantDesc">回答するたびに正誤と解説を表示</span>
             </span>
           </label>
           <label class="mode-opt">
             <input type="radio" name="mode" value="end" />
             <span>
-              <span class="m-title">まとめて採点</span>
-              <span class="m-desc">最後にまとめて結果を表示（本番形式）</span>
+              <span class="m-title" data-i18n="endTitle">まとめて採点</span>
+              <span class="m-desc" data-i18n="endDesc">最後にまとめて結果を表示（本番形式）</span>
             </span>
           </label>
         </div>
       </div>
 
-      <button id="start-btn" class="btn block">テストを開始 ▶</button>
+      <button id="start-btn" class="btn block" data-i18n="startBtn">テストを開始 ▶</button>
     </div>
   </section>
 
@@ -233,12 +251,12 @@
       <div id="feedback" class="feedback"></div>
 
       <div class="nav">
-        <button id="prev-btn" class="btn ghost">← 前へ</button>
-        <button id="next-btn" class="btn">次の問題 →</button>
+        <button id="prev-btn" class="btn ghost" data-i18n="prevBtn">← 前へ</button>
+        <button id="next-btn" class="btn" data-i18n="nextBtn">次の問題 →</button>
       </div>
     </div>
     <div style="text-align:center;margin-top:14px;">
-      <button id="quit-btn" class="btn ghost">中断してトップへ</button>
+      <button id="quit-btn" class="btn ghost" data-i18n="quitBtn">中断してトップへ</button>
     </div>
   </section>
 
@@ -253,19 +271,16 @@
         </div>
       </div>
       <div class="result-actions">
-        <button id="retry-btn" class="btn">もう一度挑戦 ↻</button>
+        <button id="retry-btn" class="btn" data-i18n="retryBtn">もう一度挑戦 ↻</button>
       </div>
-      <h3 class="section">回答の振り返り</h3>
+      <h3 class="section" data-i18n="reviewHeading">回答の振り返り</h3>
       <div id="review-list"></div>
     </div>
   </section>
 </div>
 
 <script src="questions.js"></script>
+<script src="i18n.js"></script>
 <script src="app.js"></script>
-<script>
-  // start画面の範囲表示を埋める
-  document.getElementById("total-questions-2").textContent = QUESTIONS.length;
-</script>
 </body>
 </html>
